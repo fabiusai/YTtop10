@@ -106,7 +106,7 @@ details summary { cursor: pointer; font-size: .8rem; color: var(--brand-blu); fo
           <option value="impr">Impressioni miniature (coerente con grafico top 5)</option>
           <option value="views">Visualizzazioni</option>
           <option value="hours">Tempo di visualizzazione</option>
-          <option value="ctr">CTR miniatura (min. 1.000 impr.)</option>
+          <option value="ctr">CTR miniature (min. 1.000 impr.)</option>
         </select></div>
       <div><label class="f">Numero di video</label>
         <select id="topn"><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option selected>10</option></select></div>
@@ -115,7 +115,7 @@ details summary { cursor: pointer; font-size: .8rem; color: var(--brand-blu); fo
     <div class="checks" id="cols">
       <label><input type="checkbox" value="views" checked> Visualizzazioni</label>
       <label><input type="checkbox" value="impr" checked> Impressioni</label>
-      <label><input type="checkbox" value="ctr" checked> CTR miniatura</label>
+      <label><input type="checkbox" value="ctr" checked> CTR miniature</label>
       <label><input type="checkbox" value="avd" checked> Durata media</label>
       <label><input type="checkbox" value="pct" checked> % visualizzata</label>
       <label><input type="checkbox" value="hours"> Tempo vis. (ore)</label>
@@ -185,13 +185,13 @@ const LS_KEY = 'yt-poste-slide-v3';
 const DEFAULT_TEXTS = {
   tTable: 'VIDEO PIÙ POPOLARI', sTable: '', tChart1: 'IMPRESSIONI MINIATURE',
   tChart2: 'TOP 5 VIDEO · IMPRESSIONI MINIATURE', sChart2: 'Andamento giornaliero', period: '',
-  k1: 'VISUALIZZAZIONI', k2: 'IMPRESSIONI MINIATURE', k3: 'CTR MINIATURA', k4: 'DURATA MEDIA VISUALIZZ.'
+  k1: 'VISUALIZZAZIONI TOTALI CANALE', k2: 'IMPRESSIONI MINIATURE', k3: 'CTR MINIATURE', k4: 'DURATA MEDIA VISUALIZZ.'
 };
-const CRIT_LABEL = { views: 'visualizzazioni', impr: 'impressioni miniature', hours: 'tempo di visualizzazione', ctr: 'CTR miniatura' };
+const CRIT_LABEL = { views: 'visualizzazioni', impr: 'impressioni miniature', hours: 'tempo di visualizzazione', ctr: 'CTR miniature' };
 const COLS = {
   views: { h: ['Visualizz.'], get: v => v.views, fmt: v => fmtK(v.views) },
   impr:  { h: ['Impressioni', 'miniature'], get: v => v.impr, fmt: v => fmtK(v.impr) },
-  ctr:   { h: ['CTR', 'miniatura'], get: v => v.ctr, fmt: v => fmtPct(v.ctr) },
+  ctr:   { h: ['CTR', 'miniature'], get: v => v.ctr, fmt: v => fmtPct(v.ctr) },
   avd:   { h: ['Durata', 'media'], get: v => v.avd, fmt: v => fmtDurKpi(v.avd) },
   pct:   { h: ['% vista', 'media'], get: v => v.pct, fmt: v => v.pct == null ? '–' : fmtPct(v.pct, 0) },
   hours: { h: ['Tempo vis.', '(ore)'], get: v => v.hours, fmt: v => fmtK(v.hours) }
@@ -221,8 +221,12 @@ function load() {
     const d = JSON.parse(raw || '{}');
     if (d.texts) {
       const t = { ...d.texts }; delete t.note;
-      if (migrate) for (const k in t) if (typeof t[k] === 'string')
-        t[k] = t[k].replace(/IMPRESSIONI MINIATURA/g, 'IMPRESSIONI MINIATURE').replace(/Impressioni miniatura/g, 'Impressioni miniature');
+      // plurali: sempre applicati ai testi salvati
+      for (const k in t) if (typeof t[k] === 'string')
+        t[k] = t[k].replace(/IMPRESSIONI MINIATURA/g, 'IMPRESSIONI MINIATURE').replace(/Impressioni miniatura/g, 'Impressioni miniature')
+                   .replace(/CTR MINIATURA/g, 'CTR MINIATURE').replace(/CTR miniatura/g, 'CTR miniature');
+      // vecchia etichetta predefinita del KPI 1 → nuova predefinita
+      if (!t.k1 || t.k1.trim() === 'VISUALIZZAZIONI') t.k1 = DEFAULT_TEXTS.k1;
       if (migrate && /^(TOP 5 VIDEO PER IMPRESSIONI|IMPRESSIONI GIORNALIERE · TOP 5 VIDEO)$/.test(t.tChart2 || '')) t.tChart2 = DEFAULT_TEXTS.tChart2;
       S.texts = { ...DEFAULT_TEXTS, ...t };
     }
@@ -484,7 +488,6 @@ function font(size, weight = 400) { return `${weight} ${size}px ${FONT}`; }
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
 function card(x, y, w, h) {
   if (flat()) {
-    // stile leggero: fondo bianco, filo sottile, nessuna ombra
     rr(x, y, w, h, 16); ctx.fillStyle = '#FFFFFF'; ctx.fill();
     rr(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 16); ctx.strokeStyle = C.border; ctx.lineWidth = 1.5; ctx.stroke();
     return;
@@ -755,7 +758,7 @@ function draw() {
   drawChart2(RX, ch2Y, RW, H - M - ch2Y);
 }
 
-/* Rendering ad alta qualità: disegno a 2× e riduzione a 2700×1200 con interpolazione di qualità */
+/* Rendering ad alta qualità: disegno a 2× e riduzione a 2700×1200 */
 function renderHQ() {
   const big = document.createElement('canvas'); big.width = W * SS; big.height = H * SS;
   const prevHits = S.hits;
@@ -887,7 +890,7 @@ function flash(id) {
   el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200);
 }
 
-/* sostituzione manuale cover (salvata a 1280×720 per una resa nitida) */
+/* sostituzione manuale cover (salvata a 1280×720) */
 let thumbTarget = null;
 const thumbIn = document.getElementById('thumbIn');
 function pickThumb(id) { thumbTarget = id; thumbIn.value = ''; thumbIn.click(); }
