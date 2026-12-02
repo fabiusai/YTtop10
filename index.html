@@ -43,6 +43,10 @@ textarea { resize: vertical; min-height: 44px; line-height: 1.3; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-size: .8rem; margin-top: 6px; }
 .checks label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #D1D5DB; border-radius: var(--radius-btn); overflow: hidden; }
+.seg button { font: inherit; font-size: .8rem; border: 0; background: #fff; color: var(--text-main); padding: 7px 6px; cursor: pointer; }
+.seg button + button { border-left: 1px solid #D1D5DB; }
+.seg button.on { background: var(--brand-blu); color: #fff; font-weight: 600; }
 .btn { font: inherit; font-size: .85rem; border-radius: var(--radius-btn); padding: 8px 14px; cursor: pointer; transition: .15s; border: 1px solid #D1D5DB; background: #fff; color: var(--text-main); }
 .btn:hover { border-color: var(--brand-blu); color: var(--brand-blu); transform: translateY(-1px); }
 .btn.primary { background: var(--brand-blu); color: #fff; border: none; font-weight: 600; }
@@ -90,10 +94,16 @@ details summary { cursor: pointer; font-size: .8rem; color: var(--brand-blu); fo
 
   <div class="card">
     <h2>2 · Impostazioni</h2>
-    <div class="row2">
+    <label class="f" style="margin-top:0">Stile grafica</label>
+    <div class="seg" id="styleSeg">
+      <button data-style="card">Card con ombra</button>
+      <button data-style="flat">Leggero</button>
+    </div>
+    <p class="hint" style="margin:4px 0 0">«Leggero» rimuove ombre ed effetti bottone: riquadri con filo sottile, etichette senza fondino.</p>
+    <div class="row2" style="margin-top:6px">
       <div><label class="f">Classifica video per</label>
         <select id="crit">
-          <option value="impr">Impressioni miniatura (coerente con grafico top 5)</option>
+          <option value="impr">Impressioni miniature (coerente con grafico top 5)</option>
           <option value="views">Visualizzazioni</option>
           <option value="hours">Tempo di visualizzazione</option>
           <option value="ctr">CTR miniatura (min. 1.000 impr.)</option>
@@ -112,10 +122,8 @@ details summary { cursor: pointer; font-size: .8rem; color: var(--brand-blu); fo
     </div>
     <div class="checks" style="margin-top:10px">
       <label><input type="checkbox" id="optMeta" checked> Data pubbl. sotto il titolo</label>
-      <label><input type="checkbox" id="optCards" checked> Card con fondo bianco</label>
       <label><input type="checkbox" id="optAvg" checked> Linea media giornaliera</label>
       <label><input type="checkbox" id="optBars" checked> Barra nel valore guida</label>
-      <label><input type="checkbox" id="optNote" checked> Nota fonte in basso</label>
     </div>
   </div>
 
@@ -127,8 +135,7 @@ details summary { cursor: pointer; font-size: .8rem; color: var(--brand-blu); fo
     <label class="f">Titolo grafico canale</label><input type="text" data-t="tChart1">
     <label class="f">Titolo grafico top video</label><input type="text" data-t="tChart2">
     <label class="f">Sottotitolo grafico top video</label><input type="text" data-t="sChart2">
-    <label class="f">Nota fonte e definizioni <span class="hint">({periodo} = periodo automatico)</span></label><textarea data-t="note" rows="4"></textarea>
-    <label class="f">Periodo <span class="hint">(vuoto = dalle date del CSV)</span></label><input type="text" data-t="period" placeholder="automatico">
+    <label class="f">Periodo <span class="hint">(vuoto = mese e anno dai dati)</span></label><input type="text" data-t="period" id="periodIn" placeholder="automatico">
     <details style="margin-top:10px"><summary>Etichette KPI</summary>
       <label class="f">KPI 1</label><input type="text" data-t="k1">
       <label class="f">KPI 2</label><input type="text" data-t="k2">
@@ -172,18 +179,18 @@ const C = {
 const SERIES = ['#0047BB', '#3D85FF', '#EEDC00', '#3C3C3B', '#C0C0C0'];
 const FONT = "'Avenir Next LT Pro', 'Segoe UI', Arial, sans-serif";
 const W = 2700, H = 1200;
-const LS_KEY = 'yt-poste-slide-v2';
+const SS = 2;                       // supersampling per l'export ad alta qualità
+const LS_KEY = 'yt-poste-slide-v3';
 
 const DEFAULT_TEXTS = {
   tTable: 'VIDEO PIÙ POPOLARI', sTable: '', tChart1: 'IMPRESSIONI MINIATURE',
-  tChart2: 'TOP 5 VIDEO · IMPRESSIONI MINIATURA', sChart2: 'Andamento giornaliero', period: '',
-  note: 'Fonte: YouTube Studio – Analytics, periodo {periodo}.   Visualizzazioni: riproduzioni dei video conteggiate da YouTube all’avvio della visione, dopo le verifiche di validità.   Impressioni miniatura: volte in cui la miniatura di un video è stata mostrata su YouTube (visibile almeno al 50% per più di un secondo).   CTR miniatura: percentuale di impressioni che hanno generato una visualizzazione.',
-  k1: 'VISUALIZZAZIONI', k2: 'IMPRESSIONI MINIATURA', k3: 'CTR MINIATURA', k4: 'DURATA MEDIA VISUALIZZ.'
+  tChart2: 'TOP 5 VIDEO · IMPRESSIONI MINIATURE', sChart2: 'Andamento giornaliero', period: '',
+  k1: 'VISUALIZZAZIONI', k2: 'IMPRESSIONI MINIATURE', k3: 'CTR MINIATURA', k4: 'DURATA MEDIA VISUALIZZ.'
 };
-const CRIT_LABEL = { views: 'visualizzazioni', impr: 'impressioni miniatura', hours: 'tempo di visualizzazione', ctr: 'CTR miniatura' };
+const CRIT_LABEL = { views: 'visualizzazioni', impr: 'impressioni miniature', hours: 'tempo di visualizzazione', ctr: 'CTR miniatura' };
 const COLS = {
   views: { h: ['Visualizz.'], get: v => v.views, fmt: v => fmtK(v.views) },
-  impr:  { h: ['Impressioni', 'miniatura'], get: v => v.impr, fmt: v => fmtK(v.impr) },
+  impr:  { h: ['Impressioni', 'miniature'], get: v => v.impr, fmt: v => fmtK(v.impr) },
   ctr:   { h: ['CTR', 'miniatura'], get: v => v.ctr, fmt: v => fmtPct(v.ctr) },
   avd:   { h: ['Durata', 'media'], get: v => v.avd, fmt: v => fmtDurKpi(v.avd) },
   pct:   { h: ['% vista', 'media'], get: v => v.pct, fmt: v => v.pct == null ? '–' : fmtPct(v.pct, 0) },
@@ -196,25 +203,37 @@ const COLS = {
 const S = {
   table: null, totals: null, graph: null,
   texts: { ...DEFAULT_TEXTS },
-  ov: {},           // override per video: {title,label,excluded,thumb(dataURL)}
+  ov: {},
   crit: 'impr', topn: 10, cols: ['views', 'impr', 'ctr', 'avd', 'pct'],
-  opt: { meta: true, cards: true, avg: true, bars: true, note: true },
+  opt: { meta: true, style: 'card', avg: true, bars: true },
   hits: []
 };
 const THUMBS = {};
+const flat = () => S.opt.style === 'flat';
 
 function save() {
   try { localStorage.setItem(LS_KEY, JSON.stringify({ texts: S.texts, ov: S.ov, crit: S.crit, topn: S.topn, cols: S.cols, opt: S.opt })); } catch (e) {}
 }
 function load() {
   try {
-    const d = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
-    if (d.texts) S.texts = { ...DEFAULT_TEXTS, ...d.texts };
+    let raw = localStorage.getItem(LS_KEY), migrate = false;
+    if (!raw) { raw = localStorage.getItem('yt-poste-slide-v2') || localStorage.getItem('yt-poste-slide-v1'); migrate = !!raw; }
+    const d = JSON.parse(raw || '{}');
+    if (d.texts) {
+      const t = { ...d.texts }; delete t.note;
+      if (migrate) for (const k in t) if (typeof t[k] === 'string')
+        t[k] = t[k].replace(/IMPRESSIONI MINIATURA/g, 'IMPRESSIONI MINIATURE').replace(/Impressioni miniatura/g, 'Impressioni miniature');
+      if (migrate && /^(TOP 5 VIDEO PER IMPRESSIONI|IMPRESSIONI GIORNALIERE · TOP 5 VIDEO)$/.test(t.tChart2 || '')) t.tChart2 = DEFAULT_TEXTS.tChart2;
+      S.texts = { ...DEFAULT_TEXTS, ...t };
+    }
     if (d.ov) S.ov = d.ov;
-    if (d.crit) S.crit = d.crit;
+    if (d.crit && !migrate) S.crit = d.crit;
     if (d.topn) S.topn = d.topn;
     if (d.cols) S.cols = d.cols;
-    if (d.opt) S.opt = { ...S.opt, ...d.opt };
+    if (d.opt) {
+      S.opt.meta = d.opt.meta !== false; S.opt.avg = d.opt.avg !== false; S.opt.bars = d.opt.bars !== false;
+      S.opt.style = d.opt.style || (d.opt.cards === false ? 'flat' : 'card');
+    }
   } catch (e) {}
 }
 
@@ -236,25 +255,21 @@ function fmtAxis(n) {
   return nf(n, 0);
 }
 function fmtPct(n, d = 2) { return n == null || isNaN(n) ? '–' : nf(n, d) + '%'; }
-/* minuti e secondi con apici: 1’07’’ */
 function fmtDurKpi(sec) {
   if (sec == null || isNaN(sec)) return '–';
   sec = Math.round(sec); const m = Math.floor(sec / 60), s = sec % 60;
   return m + '’' + String(s).padStart(2, '0') + '’’';
 }
 const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
-const MESI_L = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+const MESI_C = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 function dShort(d) { return d.getDate() + ' ' + MESI[d.getMonth()]; }
 function dPub(d) { return d ? String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear() : ''; }
+/* periodo predefinito: mese e anno della prima data presente nei dati (es. «Novembre 2026») */
 function periodAuto() {
   const ds = (S.totals && S.totals.map(r => r.date)) || (S.graph && S.graph.dates) || [];
   if (!ds.length) return '';
-  const a = ds[0], b = ds[ds.length - 1];
-  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear())
-    return `${a.getDate()} – ${b.getDate()} ${MESI_L[b.getMonth()]} ${b.getFullYear()}`;
-  if (a.getFullYear() === b.getFullYear())
-    return `${a.getDate()} ${MESI_L[a.getMonth()]} – ${b.getDate()} ${MESI_L[b.getMonth()]} ${b.getFullYear()}`;
-  return `${a.getDate()} ${MESI_L[a.getMonth()]} ${a.getFullYear()} – ${b.getDate()} ${MESI_L[b.getMonth()]} ${b.getFullYear()}`;
+  const a = ds[0];
+  return `${MESI_C[a.getMonth()]} ${a.getFullYear()}`;
 }
 const period = () => S.texts.period || periodAuto();
 
@@ -309,7 +324,7 @@ const ALIAS = {
   title: ['titolo video', 'video title', 'titolo'],
   pub: ['ora pubblicazione video', 'video publish time', 'data di pubblicazione'],
   len: ['durata', 'duration'],
-  impr: ['impressioni miniatura', 'impressioni', 'impressions'],
+  impr: ['impressioni miniatura', 'impressioni miniature', 'impressioni', 'impressions'],
   ctr: ['percentuale di clic sulla miniatura (%)', 'percentuale di clic delle impressioni (%)', 'impressions click-through rate (%)'],
   views: ['visualizzazioni', 'views'],
   avd: ['durata di visualizzazione media', 'average view duration'],
@@ -351,7 +366,6 @@ function ingest(name, text) {
   if (ix.date >= 0 && ix.id < 0) {
     const valCol = rows[0].findIndex((h, i) => i !== ix.date);
     S.totals = body.map(r => ({ date: dateAny(r[ix.date]), value: num(r[valCol]) || 0 })).filter(r => r.date).sort((a, b) => a.date - b.date);
-    S.totalsMetric = rows[0][valCol].trim();
     return 'tot';
   }
   if (ix.id >= 0 && (ix.views >= 0 || ix.impr >= 0)) {
@@ -418,11 +432,11 @@ async function getThumb(id, force) {
   }
   if (THUMBS[id] && !force) return;
   THUMBS[id] = { status: 'loading' };
-  const tries = [['maxresdefault', 'max'], ['hqdefault', 'hq'], ['mqdefault', 'mq']];
+  const tries = [['maxresdefault', 'max'], ['sddefault', 'sd'], ['hqdefault', 'hq'], ['mqdefault', 'mq']];
   for (const [n, k] of tries) {
     try {
       const im = await loadImg(`https://i.ytimg.com/vi/${id}/${n}.jpg`, true);
-      THUMBS[id] = { img: im, cors: true, crop: k === 'hq' ? { sx: 0, sy: im.naturalHeight * 0.125, sw: im.naturalWidth, sh: im.naturalHeight * 0.75 } : cover169(im) };
+      THUMBS[id] = { img: im, cors: true, crop: (k === 'hq' || k === 'sd') ? { sx: 0, sy: im.naturalHeight * 0.125, sw: im.naturalWidth, sh: im.naturalHeight * 0.75 } : cover169(im) };
       return;
     } catch (e) {}
   }
@@ -464,11 +478,17 @@ const tableSubtitle = () => S.texts.sTable || autoSub();
    DISEGNO CANVAS
    ========================================================= */
 const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d');
+const previewCtx = cv.getContext('2d');
+let ctx = previewCtx;
 function font(size, weight = 400) { return `${weight} ${size}px ${FONT}`; }
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
 function card(x, y, w, h) {
-  if (!S.opt.cards) return;
+  if (flat()) {
+    // stile leggero: fondo bianco, filo sottile, nessuna ombra
+    rr(x, y, w, h, 16); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+    rr(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 16); ctx.strokeStyle = C.border; ctx.lineWidth = 1.5; ctx.stroke();
+    return;
+  }
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.06)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
   rr(x, y, w, h, 24); ctx.fillStyle = '#FFFFFF'; ctx.fill();
@@ -512,9 +532,10 @@ function drawThumb(id, x, y, w, h, r = 10) {
   const t = THUMBS[id];
   if (t && t.img) {
     ctx.save(); rr(x, y, w, h, r); ctx.clip();
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     const c = t.crop; ctx.drawImage(t.img, c.sx, c.sy, c.sw, c.sh, x, y, w, h);
     ctx.restore();
-    rr(x, y, w, h, r); ctx.strokeStyle = 'rgba(0,0,0,0.08)'; ctx.lineWidth = 2; ctx.stroke();
+    if (!flat()) { rr(x, y, w, h, r); ctx.strokeStyle = 'rgba(0,0,0,0.08)'; ctx.lineWidth = 2; ctx.stroke(); }
   } else playIcon(x, y, w, h);
 }
 function emptyBox(x, y, w, h, msg) {
@@ -535,8 +556,8 @@ function drawTable(x0, y0, w, h) {
   const headY = y0 + 150, headH = 70;
   const colW = 142; const cols = S.cols.filter(k => COLS[k]);
   const colX = cols.map((k, i) => right - (cols.length - 1 - i) * colW);
-  // intestazione: tutte le etichette allineate in basso sulla stessa linea di base
-  rr(x0 + 20, headY, w - 40, headH, 12); ctx.fillStyle = C.headBg; ctx.fill();
+  if (flat()) { ctx.fillStyle = C.border; ctx.fillRect(x0 + 30, headY + headH - 2, w - 60, 2); }
+  else { rr(x0 + 20, headY, w - 40, headH, 12); ctx.fillStyle = C.headBg; ctx.fill(); }
   const hBase = headY + 52;
   cols.forEach((k, i) => {
     const hs = COLS[k].h, hl = k === S.crit;
@@ -554,17 +575,16 @@ function drawTable(x0, y0, w, h) {
   const titleMax = colX[0] - colW + 30 - titleX;
   const critMax = Math.max(...rows.map(v => COLS[S.crit].get(v) || 0), 1);
   const showBars = S.opt.bars && cols.includes(S.crit);
+  const top5 = S.graph ? S.graph.series.slice(0, 5) : [];
 
   rows.forEach((v, i) => {
     const ry = top + i * rowH, cy = ry + rowH / 2;
-    // linea di base comune per numero di posizione e valori numerici della riga
     const vBase = cy + (showBars ? 4 : 11);
     if (i > 0) { ctx.fillStyle = C.rowLine; ctx.fillRect(x0 + 30, ry, w - 60, 2); }
     text(String(i + 1), x + 4, vBase, { size: 34, weight: 700, color: i < 3 ? C.blu : C.blu80 });
-    drawThumb(v.id, x + 64, cy - thH / 2, thW, thH);
-    const si = S.graph ? S.graph.series.slice(0, 5).findIndex(s => s.id === v.id) : -1;
+    const si = top5.findIndex(s => s.id === v.id);
     if (si >= 0) { rr(x + 4, vBase + 12, 26, 7, 3.5); ctx.fillStyle = SERIES[si]; ctx.fill(); }
-    // titolo + meta
+    drawThumb(v.id, x + 64, cy - thH / 2, thW, thH);
     const tSize = rowH >= 110 ? 29 : 26, lh = tSize * 1.1, metaH = 22;
     const metaOn = S.opt.meta && v.pub;
     const maxLines = rowH - (metaOn ? metaH : 0) >= lh * 2 - 4 ? 2 : 1;
@@ -575,7 +595,6 @@ function drawTable(x0, y0, w, h) {
     if (metaOn) text(`Pubbl. ${dPub(v.pub)}${v.len ? ' · durata ' + fmtDurKpi(v.len) : ''}`, titleX, ty - lh + metaH + 1, { size: 19, color: C.g2 });
     hit(titleX - 6, cy - blockH / 2 - 4, titleMax + 12, blockH + 8, 'vtitle', { id: v.id, size: tSize, weight: 600, value: title(v) });
     hit(x + 64, cy - thH / 2, thW, thH, 'vthumb', { id: v.id });
-    // valori: stessa dimensione, stessa linea di base, allineati a destra
     cols.forEach((k, ci) => {
       const hl = k === S.crit;
       text(COLS[k].fmt(v), colX[ci], vBase, { size: 30, weight: hl ? 700 : 400, color: hl ? C.blu : C.g1, align: 'right' });
@@ -599,19 +618,16 @@ function drawKPIs(x0, y0, w, h) {
     { k: 'k4', v: t ? fmtDurKpi(t.avd) : '–', sub: 'Per visualizzazione' }
   ];
   const gap = 24, cw = (w - gap * 3) / 4;
-  // dimensione unica per tutti i valori, così restano allineati e omogenei
   let vs = 64; ctx.font = font(vs, 700);
   while (items.some(it => ctx.measureText(it.v).width > cw - 56) && vs > 36) { vs -= 2; ctx.font = font(vs, 700); }
   items.forEach((it, i) => {
     const x = x0 + i * (cw + gap);
     card(x, y0, cw, h);
     ctx.fillStyle = C.giallo; rr(x + 30, y0 + 28, 56, 8, 4); ctx.fill();
-    // etichetta: max 2 righe, area fissa
     const lines = wrap(S.texts[it.k], cw - 56, 2, 22, 700);
     lines.forEach((l, j) => text(l, x + 30, y0 + 72 + j * 26, { size: 22, weight: 700, color: C.g2 }));
     hit(x + 24, y0 + 48, cw - 48, 26 * lines.length + 6, it.k, { size: 22, weight: 700 });
-    // valore: linea di base fissa uguale per tutte le card
-    text(it.v, x + 30, y0 + 176, { size: vs, weight: 700, color: C.blu });
+    text(it.v, x + 30, y0 + 184, { size: vs, weight: 700, color: C.blu });
     if (it.sub) { const sl = wrap(it.sub, cw - 50, 1, 20, 400); text(sl[0], x + 30, y0 + h - 24, { size: 20, color: C.g2 }); }
   });
 }
@@ -649,7 +665,8 @@ function drawChart1(x0, y0, w, h) {
   const max = niceMax(Math.max(...vals) * 1.12);
   axes(px, py, pw, ph, dates, max);
   const Y = v => py + ph - ph * v / max;
-  const g = ctx.createLinearGradient(0, py, 0, py + ph); g.addColorStop(0, 'rgba(0,71,187,0.22)'); g.addColorStop(1, 'rgba(0,71,187,0.0)');
+  const g = ctx.createLinearGradient(0, py, 0, py + ph);
+  g.addColorStop(0, flat() ? 'rgba(0,71,187,0.12)' : 'rgba(0,71,187,0.22)'); g.addColorStop(1, 'rgba(0,71,187,0.0)');
   ctx.beginPath(); ctx.moveTo(xAt(px, pw, n, 0), py + ph);
   vals.forEach((v, i) => ctx.lineTo(xAt(px, pw, n, i), Y(v))); ctx.lineTo(xAt(px, pw, n, n - 1), py + ph); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
   const avg = vals.reduce((a, b) => a + b, 0) / n;
@@ -666,8 +683,13 @@ function drawChart1(x0, y0, w, h) {
   ctx.beginPath(); ctx.arc(mx, my, 11, 0, Math.PI * 2); ctx.fillStyle = C.giallo; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = C.blu; ctx.stroke();
   const pl = `Picco ${fmtK(vals[mi])} · ${dShort(dates[mi])}`; ctx.font = font(21, 700); const plw = ctx.measureText(pl).width + 24;
   const lx = Math.min(Math.max(mx - plw / 2, px), px + pw - plw);
-  rr(lx, my - 56, plw, 36, 8); ctx.fillStyle = C.blu; ctx.fill();
-  text(pl, lx + plw / 2, my - 31, { size: 21, weight: 700, color: '#fff', align: 'center' });
+  if (flat()) {
+    rr(lx, my - 52, plw, 32, 6); ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fill();
+    text(pl, lx + plw / 2, my - 29, { size: 21, weight: 700, color: C.blu, align: 'center' });
+  } else {
+    rr(lx, my - 56, plw, 36, 8); ctx.fillStyle = C.blu; ctx.fill();
+    text(pl, lx + plw / 2, my - 31, { size: 21, weight: 700, color: '#fff', align: 'center' });
+  }
 }
 
 /* ---------- Grafico 2: top 5 video giornaliero ---------- */
@@ -693,6 +715,7 @@ function drawChart2(x0, y0, w, h) {
   });
   const lx = x0 + w - pad - legW, slot = Math.min(ph / ss.length, 92);
   const ly0 = py + (ph - slot * ss.length) / 2;
+  const rk = ranked();
   ss.forEach((s, i) => {
     const y = ly0 + i * slot, thH = Math.min(slot - 10, 56), thW = thH * 16 / 9, cy = y + slot / 2;
     rr(lx, cy - 4, 26, 8, 4); ctx.fillStyle = SERIES[i]; ctx.fill();
@@ -702,16 +725,19 @@ function drawChart2(x0, y0, w, h) {
     const lines = wrap(lab, tw, 1, 20, 600);
     text(lines[0], tx, cy - 4, { size: 20, weight: 600, color: C.g1 });
     hit(tx - 4, cy - 26, tw + 8, 28, 'vlabel', { id: s.id, size: 20, weight: 600, value: lab });
-    // riferimento alla classifica della tabella
-    const r = ranked().findIndex(v => v.id === s.id);
+    const r = rk.findIndex(v => v.id === s.id);
     const badge = r >= 0 ? `#${r + 1} in classifica` : `non in top ${S.topn}`;
-    ctx.font = font(17, 700); const bw = ctx.measureText(badge).width + 16;
-    rr(tx, cy + 4, bw, 24, 12);
-    if (r >= 0) { ctx.fillStyle = '#E8EEF9'; ctx.fill(); }
-    else { ctx.strokeStyle = C.g3; ctx.lineWidth = 1.5; ctx.stroke(); }
-    text(badge, tx + 8, cy + 22, { size: 17, weight: 700, color: r >= 0 ? C.blu : C.g2 });
-    const extra = `${fmtK(s.sum)} impr.`;
-    text(extra, tx + bw + 10, cy + 22, { size: 17, color: C.g2 });
+    let bw;
+    if (flat()) {
+      bw = text(badge, tx, cy + 22, { size: 17, weight: 700, color: r >= 0 ? C.blu : C.g2 }) + 4;
+    } else {
+      ctx.font = font(17, 700); bw = ctx.measureText(badge).width + 16;
+      rr(tx, cy + 4, bw, 24, 12);
+      if (r >= 0) { ctx.fillStyle = '#E8EEF9'; ctx.fill(); }
+      else { ctx.strokeStyle = C.g3; ctx.lineWidth = 1.5; ctx.stroke(); }
+      text(badge, tx + 8, cy + 22, { size: 17, weight: 700, color: r >= 0 ? C.blu : C.g2 });
+    }
+    text(`${fmtK(s.sum)} impr.`, tx + bw + 12, cy + 22, { size: 17, color: C.g2 });
   });
 }
 
@@ -720,21 +746,30 @@ function draw() {
   S.hits = [];
   ctx.clearRect(0, 0, W, H);
   const M = 12;
-  const NOTE_H = S.opt.note ? 78 : 0, BOT = H - M - NOTE_H;
   const LW = 1480, gap = 36, RX = LW + gap + M, RW = W - RX - M;
-  drawTable(M, M, LW, BOT - M);
-  drawKPIs(RX, M, RW, 240);
-  const ch1Y = M + 240 + 26, ch1H = S.opt.note ? 370 : 400;
+  drawTable(M, M, LW, H - M * 2);
+  drawKPIs(RX, M, RW, 250);
+  const ch1Y = M + 250 + 30, ch1H = 400;
   drawChart1(RX, ch1Y, RW, ch1H);
-  const ch2Y = ch1Y + ch1H + 26;
-  drawChart2(RX, ch2Y, RW, BOT - ch2Y);
-  if (S.opt.note) drawNote(M + 8, BOT + 22, W - M * 2 - 16);
+  const ch2Y = ch1Y + ch1H + 30;
+  drawChart2(RX, ch2Y, RW, H - M - ch2Y);
 }
-function noteText() { return (S.texts.note || '').replace(/\{periodo\}/g, period() || '–'); }
-function drawNote(x, y, w) {
-  const lines = wrap(noteText(), w, 2, 21, 400);
-  lines.forEach((l, i) => text(l, x, y + 18 + i * 27, { size: 21, color: C.g2 }));
-  hit(x - 6, y - 4, w + 12, lines.length * 27 + 12, 'note', { size: 21 });
+
+/* Rendering ad alta qualità: disegno a 2× e riduzione a 2700×1200 con interpolazione di qualità */
+function renderHQ() {
+  const big = document.createElement('canvas'); big.width = W * SS; big.height = H * SS;
+  const prevHits = S.hits;
+  ctx = big.getContext('2d', { alpha: true });
+  ctx.setTransform(SS, 0, 0, SS, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  draw();
+  ctx = previewCtx; S.hits = prevHits;
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const o = out.getContext('2d', { alpha: true });
+  o.imageSmoothingEnabled = true; o.imageSmoothingQuality = 'high';
+  o.clearRect(0, 0, W, H);
+  o.drawImage(big, 0, 0, W, H);
+  return out;
 }
 
 /* =========================================================
@@ -757,7 +792,6 @@ function openEditor(h, k) {
   const stage = document.getElementById('stage');
   const ta = document.createElement('textarea'); ta.className = 'overlay-edit';
   ta.value = (h.key === 'vtitle' || h.key === 'vlabel') ? h.value : h.key === 'sTable' ? tableSubtitle() : S.texts[h.key];
-  if (h.key === 'note') { Object.assign(ta.style, {}); }
   const fs = Math.max(12, h.size * k);
   Object.assign(ta.style, { left: (h.x * k - 4) + 'px', top: (h.y * k - 4) + 'px', width: Math.max(220, h.w * k + 8) + 'px', height: Math.max(fs * 1.3 + 10, h.h * k + 8) + 'px', fontSize: fs + 'px', fontWeight: h.weight || 400 });
   stage.appendChild(ta); ta.focus(); ta.select();
@@ -789,6 +823,7 @@ function setOv(id, k, v) { S.ov[id] = S.ov[id] || {}; if (v == null) delete S.ov
    ========================================================= */
 function syncTextInputs() {
   document.querySelectorAll('[data-t]').forEach(el => { if (document.activeElement !== el) el.value = S.texts[el.dataset.t] || ''; });
+  document.getElementById('periodIn').placeholder = periodAuto() ? periodAuto() + ' (automatico)' : 'automatico';
 }
 document.querySelectorAll('[data-t]').forEach(el => el.addEventListener('input', () => { S.texts[el.dataset.t] = el.value; save(); draw(); }));
 document.getElementById('resetTexts').onclick = () => { S.texts = { ...DEFAULT_TEXTS }; save(); syncTextInputs(); draw(); };
@@ -852,7 +887,7 @@ function flash(id) {
   el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200);
 }
 
-/* sostituzione manuale cover */
+/* sostituzione manuale cover (salvata a 1280×720 per una resa nitida) */
 let thumbTarget = null;
 const thumbIn = document.getElementById('thumbIn');
 function pickThumb(id) { thumbTarget = id; thumbIn.value = ''; thumbIn.click(); }
@@ -861,9 +896,10 @@ thumbIn.addEventListener('change', () => {
   const id = thumbTarget; const rd = new FileReader();
   rd.onload = async () => {
     const im = await loadImg(rd.result, false).catch(() => null); if (!im) return;
-    const c = document.createElement('canvas'); c.width = 640; c.height = 360; const cr = cover169(im);
-    c.getContext('2d').drawImage(im, cr.sx, cr.sy, cr.sw, cr.sh, 0, 0, 640, 360);
-    setOv(id, 'thumb', c.toDataURL('image/jpeg', 0.9)); save();
+    const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const cr = cover169(im);
+    const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high';
+    cx.drawImage(im, cr.sx, cr.sy, cr.sw, cr.sh, 0, 0, 1280, 720);
+    setOv(id, 'thumb', c.toDataURL('image/jpeg', 0.92)); save();
     await loadThumbsFor([id]); flash(id);
   };
   rd.readAsDataURL(f);
@@ -879,14 +915,16 @@ document.querySelectorAll('#cols input').forEach(cb => cb.onchange = () => {
   if (!on.length) { cb.checked = true; return; }
   S.cols = on; save(); draw();
 });
-[['optMeta', 'meta'], ['optCards', 'cards'], ['optAvg', 'avg'], ['optBars', 'bars'], ['optNote', 'note']].forEach(([el, k]) => {
+[['optMeta', 'meta'], ['optAvg', 'avg'], ['optBars', 'bars']].forEach(([el, k]) => {
   const e = document.getElementById(el); e.onchange = () => { S.opt[k] = e.checked; save(); draw(); };
 });
+document.querySelectorAll('#styleSeg button').forEach(b => b.onclick = () => { S.opt.style = b.dataset.style; save(); syncControls(); draw(); });
 function syncControls() {
   critEl.value = S.crit; topEl.value = S.topn;
   document.querySelectorAll('#cols input').forEach(cb => cb.checked = S.cols.includes(cb.value));
-  document.getElementById('optMeta').checked = S.opt.meta; document.getElementById('optCards').checked = S.opt.cards;
-  document.getElementById('optAvg').checked = S.opt.avg; document.getElementById('optBars').checked = S.opt.bars; document.getElementById('optNote').checked = S.opt.note;
+  document.getElementById('optMeta').checked = S.opt.meta;
+  document.getElementById('optAvg').checked = S.opt.avg; document.getElementById('optBars').checked = S.opt.bars;
+  document.querySelectorAll('#styleSeg button').forEach(b => b.classList.toggle('on', b.dataset.style === S.opt.style));
   syncTextInputs();
 }
 
@@ -914,18 +952,21 @@ function allIds() {
   const ids = new Set(ranked().map(v => v.id)); if (S.graph) S.graph.series.slice(0, 5).forEach(s => ids.add(s.id)); return [...ids];
 }
 function exportPNG() {
-  closeEditor(true); draw();
+  closeEditor(true);
   const bad = allIds().filter(id => THUMBS[id] && THUMBS[id].img && !THUMBS[id].cors);
   if (bad.length) { status(`${bad.length} cover non sono esportabili per restrizioni del browser: usa «Sostituisci cover» per caricarle da file, poi esporta di nuovo.`, true); renderList(); return; }
   try {
-    cv.toBlob(b => {
+    const out = renderHQ();
+    draw();
+    out.toBlob(b => {
       const a = document.createElement('a');
       const per = (period() || 'report').replace(/[^\w\d]+/g, '_');
       a.href = URL.createObjectURL(b); a.download = `YouTube_PosteItaliane_${per}.png`; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      status('PNG esportato: 2700×1200 px, sfondo trasparente.');
+      status('PNG esportato in alta qualità: 2700×1200 px, sfondo trasparente.');
     }, 'image/png');
   } catch (e) {
+    ctx = previewCtx; draw();
     status('Export bloccato dal browser (cover caricate senza autorizzazione CORS). Sostituisci le cover da file e riprova.', true);
   }
 }
